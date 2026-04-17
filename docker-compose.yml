@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  web:
+    image: php:8.2-apache
+    container_name: nomad-web
+    ports:
+      - "8080:80"
+    volumes:
+      - ./public:/var/www/html
+      - ./src:/var/www/src
+      - ./apache-config:/etc/apache2/sites-enabled
+    depends_on:
+      - db
+    environment:
+      APACHE_DOCUMENT_ROOT: /var/www/html
+    working_dir: /var/www
+    command: >
+      bash -c "
+        a2enmod rewrite &&
+        a2enmod headers &&
+        a2enmod deflate &&
+        apache2-foreground
+      "
+
+  db:
+    image: mysql:8.0
+    container_name: nomad-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: nomad_cities
+      MYSQL_USER: nomad_user
+      MYSQL_PASSWORD: nomad_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: nomad-phpmyadmin
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: nomad_user
+      PMA_PASSWORD: nomad_pass
+    depends_on:
+      - db
+
+volumes:
+  db_data:
